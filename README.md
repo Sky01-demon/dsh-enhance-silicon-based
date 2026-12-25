@@ -28,6 +28,7 @@
 | ❄️ [氛围](./packages/composer-effects-silicon-based/) | 为输入框添加落雪、冰霜等动效。 |
 | ⚙️ [DSH 硅基配置](./packages/settings-silicon-based/) | 在一个页面管理各插件的设置；可从设置对话框或主界面侧栏「DSH 硅基配置」打开。 |
 | 🗑️ [删除会话](./packages/delete-session-silicon-based/) | 永久删除本地会话记录，**无法撤销**。 |
+| 🔗 [工作区重连](./packages/workspace-relink-silicon-based/) | 文件夹移动后自动找回并重连原路径，让原会话继续使用；无法自动匹配时提示手动迁移。 |
 
 <details>
 <summary>回溯范围与文件恢复</summary>
@@ -43,6 +44,15 @@
 
 - 在对话中按住 `⌘`（Windows 和 Linux 用 `Ctrl`）并滚动鼠标滚轮即可缩放，拖动图表即可平移。聚焦图表后，按 `+` / `-` 缩放、`0` 复位，按 `←` / `→` 左右平移、`Shift + ↑` / `Shift + ↓` 上下平移。
 - 单击图表放大预览。按 `W` 适应宽度、`0` 适应窗口、`1` 恢复原始大小、`Esc` 退出。
+
+</details>
+
+<details>
+<summary>工作区重连</summary>
+
+- 在旧会话里继续发送消息时，如果原来的项目文件夹不见了，插件会按文件夹名在磁盘根目录、用户目录和常见位置查找移动后的文件夹。只找到一个匹配时，自动在原路径创建目录链接、把会话的工作目录更新到新位置，并把相关会话归入新位置的工作区，无需新开对话。
+- 找到多个同名文件夹、找不到匹配、原路径被占用或无法创建链接时，不会改动文件或会话，只显示提示告知手动迁移。
+- 自动匹配只按文件夹名称，且只处理会话的原始工作目录。目录链接会留在原位置（Windows 使用目录联接，其他系统使用符号链接）；删除链接不会删除新位置里的文件。
 
 </details>
 
@@ -64,6 +74,7 @@
 
 - 回溯仅适配 DSH `0.3.0-rc.4`，依赖该版本内部的会话释放机制。无法确认写锁或会话状态时会阻止回溯对话。
 - 生成式 UI、提示词优化和更好的子智能体需要 DeepSeek Harness `^0.3.0-rc.4`，配置插件需要 `^0.3.0-rc.3`，其余插件支持 `^0.3.0-rc.2`。
+- 工作区重连需要 DeepSeek Harness `^0.3.0-rc.4`，已在 `0.3.0-rc.5` 上验证。
 - 仅面向 DSH 的 Web 界面（包括桌面应用中的 Web 界面）。
 
 ## 安装
@@ -79,6 +90,7 @@
    - `packages/composer-effects-silicon-based`
    - `packages/settings-silicon-based`
    - `packages/gen-ui-silicon-based`
+   - `packages/workspace-relink-silicon-based`
 2. **插件安装后默认关闭**，不会立即生效。到 **Plugins** 页按需开启要用的插件即可——每个包都有独立的开关。先装好、再按需逐个开启，就不会一安装就与其他插件起冲突。
 3. 刷新界面，即可看到各包独立的名称和说明。
 
@@ -98,6 +110,7 @@
 - **提示词优化**：点击时把草稿发给所选模型，开启「参考当前对话」后另附本地截取的最近几轮纯文本；结果只回填输入框。
 - **氛围**：只做本地动效，不联网。
 - **DSH 硅基配置**：各插件偏好统一存到 `~/.dsh/silicon-based/settings-silicon-based/`，`localStorage` 仅作缓存；「关闭自动审查确认弹窗」默认关闭。
+- **工作区重连**：不保存额外数据，也不上传信息；只在原工作目录缺失且只找到一个同名候选文件夹时，在原位置创建目录链接并把相关会话记入新位置的 Workspace，不改写会话日志。找不到或有多个候选、原路径被占用或链接失败时只显示提示，不修改文件。自动匹配只看文件夹名，且只处理会话的原始工作目录；原位置的链接会一直保留，直到用户自行删除。
 
 ## 项目结构
 
@@ -113,7 +126,8 @@ dsh-enhance-silicon-based/
 │   ├── prompt-optimizer-silicon-based/ [硅基]提示词优化
 │   ├── settings-silicon-based/         DSH 硅基配置
 │   ├── gen-ui-silicon-based/           生成式 UI
-│   └── composer-effects-silicon-based/ [硅基]氛围
+│   ├── composer-effects-silicon-based/ [硅基]氛围
+│   └── workspace-relink-silicon-based/ [硅基]工作区重连
 └── scripts/              客户端构建与各插件的测试
 ```
 

@@ -67,6 +67,13 @@ const expected = [
     en: '[Silicon-based] Atmosphere',
     forbidden: ['ModelPicker', 'DeleteSession', 'MODEL_NS', 'delete-session-silicon-based', 'model-picker-silicon-based'],
   },
+  {
+    dir: 'workspace-relink-silicon-based',
+    name: 'workspace-relink-silicon-based',
+    zh: '[硅基]工作区重连',
+    en: '[Silicon-based] Workspace relink',
+    forbidden: ['DeleteSession', 'ComposerEffects', 'ModelPicker', 'delete-session-silicon-based', 'composer-effects-silicon-based', 'model-picker-silicon-based'],
+  },
 ]
 
 const rootManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))

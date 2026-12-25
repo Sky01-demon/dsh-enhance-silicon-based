@@ -28,6 +28,7 @@ You can install, enable, or disable each plugin independently in [DeepSeek Harne
 | ❄️ [Atmosphere](./packages/composer-effects-silicon-based/) | Add animated snow, frost and other effects to the composer. |
 | ⚙️ [DSH Silicon-based settings](./packages/settings-silicon-based/) | Manage settings for supported plugins in one place; open it from Settings or the **DSH Silicon-based settings** entry in the main sidebar. |
 | 🗑️ [Delete session](./packages/delete-session-silicon-based/) | Permanently delete local session logs. **This cannot be undone.** |
+| 🔗 [Workspace relink](./packages/workspace-relink-silicon-based/) | Find a moved folder, relink its old path and keep existing sessions usable; tell you when manual migration is needed. |
 
 <details>
 <summary>Rewind behavior and file recovery</summary>
@@ -43,6 +44,15 @@ You can install, enable, or disable each plugin independently in [DeepSeek Harne
 
 - In chat, hold `⌘` (`Ctrl` on Windows and Linux) and scroll to zoom. Drag to pan. With the diagram focused, use `+` / `-` to zoom, `0` to reset, `←` / `→` to pan horizontally and `Shift + ↑` / `Shift + ↓` to pan vertically.
 - Click a diagram to open the preview. Press `W` to fit the width, `0` to fit the window, `1` for actual size or `Esc` to close.
+
+</details>
+
+<details>
+<summary>Workspace relink</summary>
+
+- When you continue an old conversation and its original project folder is gone, the plugin looks for the moved folder by name at drive roots, user folders and other common locations. With one match it creates a directory link at the old path, updates the session’s working directory to the new location and moves the affected sessions into the new workspace — no new conversation required.
+- With several same-named folders, no match, an occupied old path or a failed link, nothing is changed; a notice tells you to migrate manually.
+- Matching is by folder name only and applies to the session’s original working directory. The directory link stays at the old location (a junction on Windows, a symbolic link elsewhere); removing it does not remove files at the new location.
 
 </details>
 
@@ -64,6 +74,7 @@ You can install, enable, or disable each plugin independently in [DeepSeek Harne
 
 - Rewind requires exactly DSH `0.3.0-rc.4` and relies on its internal session lifecycle. It blocks conversation deletion if the writer or session state cannot be verified.
 - Generative UI, Prompt optimizer and Better subagents require DeepSeek Harness `^0.3.0-rc.4`. DSH Silicon-based settings requires `^0.3.0-rc.3`. The other plugins support `^0.3.0-rc.2`.
+- Workspace relink requires DeepSeek Harness `^0.3.0-rc.4` and was verified on `0.3.0-rc.5`.
 - For DSH's Web interface, including the Web interface inside the desktop app.
 
 ## Installation
@@ -79,6 +90,7 @@ Each plugin is a standalone package; install the ones you need. The repository r
    - `packages/composer-effects-silicon-based`
    - `packages/settings-silicon-based`
    - `packages/gen-ui-silicon-based`
+   - `packages/workspace-relink-silicon-based`
 2. **Plugins are disabled after installation** and do nothing until you opt in. Enable only what you need on the **Plugins** page; each package has its own switch. Install everything first and turn plugins on one at a time, so a new install never conflicts with your existing plugins.
 3. Refresh the interface to see each package's name and description.
 
@@ -98,6 +110,7 @@ The plugins add no third-party service, account or telemetry. One line per plugi
 - **Prompt optimizer**: sends the draft to the chosen model on click, plus the last few turns of plain text when **Use conversation context** is on; the result only fills the composer.
 - **Atmosphere**: local animation only, no network.
 - **DSH Silicon-based settings**: plugin preferences live under `~/.dsh/silicon-based/settings-silicon-based/` with `localStorage` as a cache; **Turn off the Auto review confirmation dialog** is off by default.
+- **Workspace relink**: stores no extra data and uploads nothing; only when the original working directory is missing and exactly one same-named candidate folder is found does it create a directory link at the old path and account the affected sessions in a new Workspace, never rewriting session logs. Several candidates, no candidate, an occupied old path or a failed link only show a notice and change no files. Matching is by folder name and applies to the session’s original working directory; the old-path link remains until you remove it.
 
 ## Project structure
 
@@ -113,7 +126,8 @@ dsh-enhance-silicon-based/
 │   ├── prompt-optimizer-silicon-based/ [Silicon-based] Prompt optimizer
 │   ├── settings-silicon-based/         DSH Silicon-based settings
 │   ├── gen-ui-silicon-based/           Generative UI
-│   └── composer-effects-silicon-based/ [Silicon-based] Atmosphere
+│   ├── composer-effects-silicon-based/ [Silicon-based] Atmosphere
+│   └── workspace-relink-silicon-based/ [Silicon-based] Workspace relink
 └── scripts/              client build and plugin tests
 ```
 
