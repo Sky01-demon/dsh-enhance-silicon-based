@@ -123,13 +123,20 @@ export function createAccessHandler(ctx, { reports, findCandidates = findMovedDi
 
 /**
  * Startup sweep: find missing workspaces that still account for sessions and
- * whose moved directory is unambiguous. Unmatched or ambiguous paths are left
- * alone silently (the access guard reports those only when a user opens them).
+ * whose moved directory is an unambiguous direct child of a drive or common
+ * root. Deeper matching, and unmatched or ambiguous paths, stay for the
+ * user-triggered access guard (which reports them when a session is opened).
  *
  * @param {object} ctx - Host context.
  * @param {{ reports?: { add(report: object): unknown }, findCandidates?: (from: string) => Promise<any> }} options
  */
-export async function scanMovedWorkspaces(ctx, { reports, findCandidates = findMovedDirectories } = {}) {
+export async function scanMovedWorkspaces(ctx, {
+  reports,
+  // Only a direct child of a drive or common root is high-confidence enough
+  // for a silent startup migration. Deeper matches (which can be unrelated
+  // copies with the same basename) stay for the user-triggered access check.
+  findCandidates = fromPath => findMovedDirectories(fromPath, { rootOnly: true }),
+} = {}) {
   const get = name => (typeof ctx.get === 'function' ? ctx.get(name) : undefined)
   const registry = get('workspaceRegistry')
   if (!registry || typeof registry.list !== 'function') return []

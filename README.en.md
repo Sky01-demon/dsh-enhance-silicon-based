@@ -50,7 +50,7 @@ You can install, enable, or disable each plugin independently in [DeepSeek Harne
 <details>
 <summary>Workspace relink</summary>
 
-- On plugin activation or DSH startup, the plugin checks workspaces whose folder is missing; it also checks the original project directory when you continue an old conversation. It looks for the moved folder by name at drive roots, user folders and other common locations. With one match it creates a directory link at the old path and moves the affected sessions into the new workspace — no new conversation required. Continuing an old conversation also updates that session’s working directory to the new location.
+- On plugin activation or DSH startup, the plugin checks workspaces whose folder is missing and only looks for same-named direct children of drive or user roots; with exactly one match it creates a directory link at the old path and moves the affected sessions into the new workspace — no new conversation required. Startup never auto-adopts a nested same-named folder, so backups or eval artifacts are not mistaken for the original project. When you continue an old conversation whose original project folder is gone, it also searches common locations, restores the path the same way and updates that session’s working directory to the new location.
 - With several same-named folders, no match, an occupied old path or a failed link, nothing is changed; continuing an old conversation shows a notice to migrate manually.
 - Matching is by folder name only and applies to the session’s original working directory. The directory link stays at the old location (a junction on Windows, a symbolic link elsewhere); removing it does not remove files at the new location.
 

@@ -69,7 +69,7 @@ export function defaultSearchRoots() {
  * a time, directory or abort budget stopped the search early.
  *
  * @param {string} fromPath - the missing original directory
- * @param {{ roots?: string[], timeoutMs?: number, maxDepth?: number, maxDirectories?: number, quickRootMatch?: boolean, signal?: AbortSignal }} [options]
+ * @param {{ roots?: string[], timeoutMs?: number, maxDepth?: number, maxDirectories?: number, quickRootMatch?: boolean, rootOnly?: boolean, signal?: AbortSignal }} [options]
  * @returns {Promise<{ candidates: string[], complete: boolean }>}
  */
 export async function findMovedDirectories(fromPath, options = {}) {
@@ -122,6 +122,9 @@ export async function findMovedDirectories(fromPath, options = {}) {
       if ((await stat(candidate)).isDirectory()) await addCandidate(candidate)
     } catch { /* Missing or inaccessible roots are simply not candidates. */ }
   }
+  // Callers that must not make a silent guess (the startup sweep) can stop
+  // after the high-confidence direct-root candidates.
+  if (options.rootOnly === true) return { candidates, complete: true }
   // A direct child of a drive/root is the common Desktop → D:\folder move.
   // It is high-confidence; probing every subtree for a rarer second match is
   // not worth making the next message wait on a full drive walk.

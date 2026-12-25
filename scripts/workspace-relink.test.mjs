@@ -193,6 +193,13 @@ test('search matches the same folder name on another root and reports all matche
   await writeFile(join(fileOnlyRoot, 'other'), 'not a folder')
   const files = await findMovedDirectories(join(root, 'C', 'other'), { roots: [fileOnlyRoot], timeoutMs: 5000 })
   assert.deepEqual(files.candidates, [])
+
+  // A startup-safe search can be limited to the high-confidence root candidates.
+  const rootsOnly = await findMovedDirectories(oldPath, { roots: [root], rootOnly: true, timeoutMs: 5000 })
+  assert.deepEqual(rootsOnly.candidates, [])
+  await mkdir(join(root, '面包哥项目'))
+  const rootMatch = await findMovedDirectories(oldPath, { roots: [root], rootOnly: true, timeoutMs: 5000 })
+  assert.equal(rootMatch.candidates.length, 1)
 }))
 
 test('relink restores the old path without rewriting the session and moves workspace membership', () => withTemp(async root => {
