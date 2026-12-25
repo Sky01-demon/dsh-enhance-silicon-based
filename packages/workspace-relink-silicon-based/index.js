@@ -14,7 +14,7 @@
  * @module workspace-relink-silicon-based
  */
 
-import { createAccessHandler } from './host/handler.js'
+import { createAccessHandler, scanMovedWorkspaces } from './host/handler.js'
 import { createReports } from './host/reports.js'
 
 /** @type {string} */
@@ -73,4 +73,16 @@ export function apply(ctx) {
       return json(200, { ok: true })
     },
   }), 'workspace-relink-silicon-based: ack route')
+
+  // A moved workspace is normally detected by the access guard when an old
+  // session is next used. Sweep existing missing workspaces at activation too,
+  // so the sidebar's duplicate entries merge without requiring a message first.
+  ctx.effect(() => {
+    const timer = setTimeout(() => {
+      void scanMovedWorkspaces(ctx, { reports }).catch(error => {
+        try { ctx.logger?.warn?.(`workspace-relink: startup scan failed: ${String(error)}`) } catch { /* best effort */ }
+      })
+    }, 0)
+    return () => clearTimeout(timer)
+  }, 'workspace-relink-silicon-based: startup scan')
 }

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { ACK_PATH, REPORTS_PATH, apply } from '../packages/workspace-relink-silicon-based/index.js'
-import { createAccessHandler } from '../packages/workspace-relink-silicon-based/host/handler.js'
+import { createAccessHandler, scanMovedWorkspaces } from '../packages/workspace-relink-silicon-based/host/handler.js'
 import { RelinkError, relinkFolder } from '../packages/workspace-relink-silicon-based/host/relink.js'
 import { createReports } from '../packages/workspace-relink-silicon-based/host/reports.js'
 import { findMovedDirectories, samePath } from '../packages/workspace-relink-silicon-based/host/search.js'
@@ -402,6 +402,45 @@ test('access guard only handles original-project checks; explicit moves and othe
   assert.equal(await handler({ agent, path: null, signal: new AbortController().signal }, next), 'next-result')
   assert.equal(passed, 2)
   assert.equal(called, 0)
+}))
+
+test('startup scan relinks missing workspaces with one candidate and leaves ambiguous or missing ones alone', () => withTemp(async root => {
+  const desktop = join(root, 'Desktop')
+  const oldPath = join(desktop, '项目H')
+  const target = join(root, 'D', '项目H')
+  const ambiguous = join(desktop, '项目I')
+  const missing = join(desktop, '项目J')
+  await mkdir(desktop, { recursive: true })
+  await mkdir(target, { recursive: true })
+  const runtime = await createWorld({ oldPath, targetPath: target, oldIds: ['s-old-1', 's-old-2'], newIds: ['s-new'] })
+  for (const [id, path] of [['s-amb', ambiguous], ['s-missing', missing]]) {
+    runtime.headers.set(id, { id, cwd: path })
+    runtime.workspaces.unshift(new FakeWorkspace(runtime, `ws-${id}`, path, [id]))
+  }
+  const { ctx } = createContext(runtime, { get: session => session.current })
+  const reports = createReports()
+
+  const results = await scanMovedWorkspaces(ctx, {
+    reports,
+    findCandidates: async from => {
+      if (from === oldPath) return { candidates: [target], complete: true }
+      if (from === ambiguous) return { candidates: [join(root, 'E', '项目I'), join(root, 'F', '项目I')], complete: true }
+      return { candidates: [], complete: true }
+    },
+  })
+
+  assert.equal(results.length, 1)
+  assert.equal(results[0].movedSessions, 2)
+  assert.equal(samePath(await realpath(oldPath), await realpath(target)), true)
+  assert.equal(existsSync(ambiguous), false)
+  assert.equal(existsSync(missing), false)
+  assert.equal(runtime.workspaces.length, 3)
+  assert.deepEqual(runtime.workspaces.find(workspace => workspace.id === 'ws-new').sessionIds, ['s-old-2', 's-old-1', 's-new'])
+  const notices = reports.list()
+  assert.equal(notices.length, 1)
+  assert.equal(notices[0].outcome, 'migrated')
+  assert.equal(notices[0].from, oldPath)
+  assert.equal(samePath(notices[0].to, await realpath(target)), true)
 }))
 
 test('notices deduplicate, acknowledge only their ids and localize every outcome', () => {

@@ -26,6 +26,11 @@ async function pathIsPresent(path) {
   }
 }
 
+function uniqueCandidates(found) {
+  const raw = Array.isArray(found) ? found : Array.isArray(found?.candidates) ? found.candidates : []
+  return [...new Set(raw.filter(candidate => typeof candidate === 'string' && candidate !== ''))]
+}
+
 /**
  * @param {object} ctx - Host context.
  * @param {{ reports?: { add(report: object): unknown }, findCandidates?: (from: string) => Promise<any>, cooldownMs?: number }} options
@@ -47,8 +52,7 @@ export function createAccessHandler(ctx, { reports, findCandidates = findMovedDi
       report({ outcome: 'failed', from: fromPath, code: 'search-failed' })
       return { ok: false, code: 'search-failed' }
     }
-    const raw = Array.isArray(found) ? found : Array.isArray(found?.candidates) ? found.candidates : []
-    const candidates = [...new Set(raw.filter(candidate => typeof candidate === 'string' && candidate !== ''))]
+    const candidates = uniqueCandidates(found)
     if (candidates.length === 0) {
       report({ outcome: 'not-found', from: fromPath })
       return { ok: false, code: 'not-found' }
@@ -115,4 +119,49 @@ export function createAccessHandler(ctx, { reports, findCandidates = findMovedDi
     // now that the directory and the recorded cwd both exist.
     return next()
   }
+}
+
+/**
+ * Startup sweep: find missing workspaces that still account for sessions and
+ * whose moved directory is unambiguous. Unmatched or ambiguous paths are left
+ * alone silently (the access guard reports those only when a user opens them).
+ *
+ * @param {object} ctx - Host context.
+ * @param {{ reports?: { add(report: object): unknown }, findCandidates?: (from: string) => Promise<any> }} options
+ */
+export async function scanMovedWorkspaces(ctx, { reports, findCandidates = findMovedDirectories } = {}) {
+  const get = name => (typeof ctx.get === 'function' ? ctx.get(name) : undefined)
+  const registry = get('workspaceRegistry')
+  if (!registry || typeof registry.list !== 'function') return []
+
+  const paths = []
+  const seen = new Set()
+  for (const workspace of registry.list()) {
+    if (typeof workspace?.path !== 'string' || workspace.path === '') continue
+    const key = process.platform === 'win32' ? workspace.path.toLowerCase() : workspace.path
+    if (seen.has(key)) continue
+    seen.add(key)
+    let hasSessions = false
+    try { hasSessions = Array.isArray(workspace.sessionIds) && workspace.sessionIds.length > 0 } catch { /* skip unreadable */ }
+    if (hasSessions) paths.push(workspace.path)
+  }
+
+  const results = []
+  await Promise.all(paths.map(async fromPath => {
+    try {
+      if (await pathIsPresent(fromPath)) return
+      const candidates = uniqueCandidates(await findCandidates(fromPath))
+      if (candidates.length !== 1) return
+      const result = await relinkFolder(ctx, fromPath, candidates[0])
+      report(reports, { outcome: 'migrated', from: fromPath, to: result.target, sessions: result.movedSessions })
+      results.push({ from: fromPath, ...result })
+    } catch (error) {
+      try { ctx.logger?.warn?.(`workspace-relink: startup scan failed for ${fromPath}: ${String(error)}`) } catch { /* best effort */ }
+    }
+  }))
+  return results
+}
+
+function report(reports, item) {
+  try { reports?.add?.(item) } catch { /* A notification must never break the rescue path. */ }
 }
